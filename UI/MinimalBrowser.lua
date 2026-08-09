@@ -180,7 +180,7 @@ backButton:SetScript("OnClick", function()
 end)
 
 function DreamDrop:CmdBrowse()
-	if not (self.Atlas and self.Atlas:IsAvailable()) then
+	if not (self.Atlas and self.Atlas:EnsureAvailable()) then
 		self:Print("AtlasLoot Classic data not available - cannot browse. Use '/dreamdrop add <itemID>' instead.")
 		return
 	end

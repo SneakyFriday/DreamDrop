@@ -16,7 +16,7 @@ local function GetNpcIDFromGUID(guid)
 end
 
 local function OnTargetChanged()
-	if not (DreamDrop.Atlas and DreamDrop.Atlas:IsAvailable()) then
+	if not (DreamDrop.Atlas and DreamDrop.Atlas:EnsureAvailable()) then
 		return
 	end
 	if not (DreamDrop.db and DreamDrop.db.global.settings.popupEnabled) then

@@ -26,6 +26,23 @@ function Atlas:IsAvailable()
 	return available
 end
 
+-- Background retries (PLAYER_LOGIN delay, ADDON_LOADED) were observed to
+-- sometimes leave `available` false well after AtlasLoot's data was actually
+-- ready (see Data/AtlasLootAdapter.lua history) - calling BuildNpcIndex again
+-- on demand reliably fixes it. Throttled so repeatedly checking while
+-- AtlasLoot is genuinely absent doesn't redo the traversal every call.
+local lastEnsureAttempt = 0
+function Atlas:EnsureAvailable()
+	if not available then
+		local now = GetTime()
+		if now - lastEnsureAttempt > 3 then
+			lastEnsureAttempt = now
+			self:BuildNpcIndex()
+		end
+	end
+	return available
+end
+
 local function WarnUnavailable(reason)
 	if warned then
 		return
@@ -196,7 +213,7 @@ function Atlas:OnDebugCommand(rest)
 		DreamDrop:Print("Usage: /dreamdrop debug <npcID>")
 		return
 	end
-	if not available then
+	if not self:EnsureAvailable() then
 		DreamDrop:Print("AtlasLoot adapter not available.")
 		return
 	end
