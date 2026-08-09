@@ -32,11 +32,24 @@ StatWeights.PRIORITIES = {
 	},
 }
 
--- Armor subclassID allow-list (classID 4). 0 = Generic (rings, necks,
--- cloaks, trinkets - everyone can wear these), 1 = Cloth, 2 = Leather.
--- Excludes Mail(3)/Plate(4)/Shield(6)/relic types, which Rogues can't equip.
+-- Armor subclassID allow-list (classID 4), cumulative by each class's max
+-- proficiency (any class can wear weaker armor than its cap, e.g. a Warrior
+-- can still equip Cloth). 0 = Generic (rings, necks, cloaks, trinkets -
+-- everyone can wear these), 1 = Cloth, 2 = Leather, 3 = Mail, 4 = Plate,
+-- 6 = Shield, 7 = Libram, 8 = Idol, 9 = Totem (class-specific relics).
+-- Mechanical facts (armor proficiency per class), not spec-dependent, so
+-- listed for every class even though only Rogue Combat has stat priorities
+-- (Data/StatWeights.lua) to actually use it yet.
 StatWeights.ARMOR_TYPES = {
+	MAGE = { [0] = true, [1] = true },
+	PRIEST = { [0] = true, [1] = true },
+	WARLOCK = { [0] = true, [1] = true },
 	ROGUE = { [0] = true, [1] = true, [2] = true },
+	DRUID = { [0] = true, [1] = true, [2] = true, [8] = true },
+	HUNTER = { [0] = true, [1] = true, [2] = true, [3] = true },
+	SHAMAN = { [0] = true, [1] = true, [2] = true, [3] = true, [6] = true, [9] = true },
+	PALADIN = { [0] = true, [1] = true, [2] = true, [3] = true, [4] = true, [6] = true, [7] = true },
+	WARRIOR = { [0] = true, [1] = true, [2] = true, [3] = true, [4] = true, [6] = true },
 }
 
 -- Weapon subclassID allow-list (classID 2): Bow(2), Gun(3), Mace1H(4),
