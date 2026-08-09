@@ -70,6 +70,16 @@ function Atlas:BuildNpcIndex()
 		return
 	end
 
+	-- The actual loot data (Dungeons & Raids, Crafting, Factions, ...) lives in
+	-- separate LoadOnDemand addons that AtlasLoot only loads when its own UI
+	-- browses to them; ItemDB.Storage is empty until they load. LoadAddOn is
+	-- synchronous outside combat, so this makes Storage populated by the time
+	-- the traversal below runs. Safe to call before AtlasLoot's own Loader.Init
+	-- has run - it just queues the load for after Init in that case.
+	if AtlasLoot.Loader and AtlasLoot.Loader.LoadAllModules then
+		AtlasLoot.Loader:LoadAllModules(true)
+	end
+
 	local ok, err = pcall(function()
 		local storage = AtlasLoot.ItemDB and AtlasLoot.ItemDB.Storage
 		assert(type(storage) == "table", "ItemDB.Storage missing")
