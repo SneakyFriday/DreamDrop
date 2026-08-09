@@ -81,7 +81,20 @@ local function CollectItemIDsFromBossEntry(bossEntry, itemIDs)
 	end
 end
 
+-- LoadAllModules below can fire ADDON_LOADED synchronously per module, which
+-- re-enters BuildNpcIndex via the ADDON_LOADED retry hook while the outer
+-- call is still mid-traversal. Without this guard, the outer call resumes
+-- afterwards and re-inserts into the (already fully rebuilt) instanceIndex
+-- instead of a freshly-reset one, duplicating every boss entry once per
+-- nested call (observed: bosses appearing 5x, one per data module).
+local building = false
+
 function Atlas:BuildNpcIndex()
+	if building then
+		return
+	end
+	building = true
+
 	npcIndex = {}
 	instanceIndex = {}
 	instanceMeta = {}
@@ -89,6 +102,7 @@ function Atlas:BuildNpcIndex()
 
 	if not (_G.AtlasLoot and IsAddOnLoadedCompat("AtlasLootClassic")) then
 		WarnUnavailable(L.ATLAS_MISSING)
+		building = false
 		return
 	end
 
@@ -142,6 +156,8 @@ function Atlas:BuildNpcIndex()
 		lastBuildError = err
 		WarnUnavailable(L.ATLAS_NOT_FOUND)
 	end
+
+	building = false
 end
 
 -- Returns instance keys sorted by level range (ascending, unknown last),
