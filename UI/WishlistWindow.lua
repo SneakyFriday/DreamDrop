@@ -28,8 +28,29 @@ local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 title:SetPoint("TOP", frame, "TOP", 0, -10)
 title:SetText("DreamDrop Wishlist")
 
+local manualTabButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+manualTabButton:SetSize(70, 20)
+manualTabButton:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -32)
+manualTabButton:SetText("Manual")
+
+local bisTabButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+bisTabButton:SetSize(70, 20)
+bisTabButton:SetPoint("LEFT", manualTabButton, "RIGHT", 4, 0)
+bisTabButton:SetText("BiS")
+
+local generateButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+generateButton:SetSize(90, 20)
+generateButton:SetPoint("LEFT", bisTabButton, "RIGHT", 8, 0)
+generateButton:SetText("Generate")
+generateButton:Hide()
+generateButton:SetScript("OnClick", function()
+	if DreamDrop.BiSGenerator then
+		DreamDrop.BiSGenerator:Generate()
+	end
+end)
+
 local scrollFrame = CreateFrame("ScrollFrame", "DreamDropWishlistScroll", frame, "UIPanelScrollFrameTemplate")
-scrollFrame:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -36)
+scrollFrame:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -58)
 scrollFrame:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -30, 12)
 
 local content = CreateFrame("Frame", nil, scrollFrame)
@@ -37,11 +58,12 @@ content:SetSize(WIDTH - 50, 1)
 scrollFrame:SetScrollChild(content)
 
 local emptyText = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-emptyText:SetPoint("TOP", frame, "TOP", 0, -60)
+emptyText:SetPoint("TOP", frame, "TOP", 0, -85)
 emptyText:SetText("Your wishlist is empty.")
 emptyText:Hide()
 
 local rowPool = {}
+local currentList = "manual"
 
 local WishlistWindow = {}
 DreamDrop.WishlistWindow = WishlistWindow
@@ -86,7 +108,7 @@ local function AcquireRow(index)
 end
 
 function WishlistWindow:Refresh()
-	local items = DreamDrop.Wishlist:GetAll()
+	local items = DreamDrop.Wishlist:GetAll(currentList)
 
 	for i, itemID in ipairs(items) do
 		local row = AcquireRow(i)
@@ -99,7 +121,7 @@ function WishlistWindow:Refresh()
 		row.name:SetTextColor(r, g, b)
 
 		row.removeButton:SetScript("OnClick", function()
-			DreamDrop.Wishlist:Remove(itemID)
+			DreamDrop.Wishlist:Remove(itemID, currentList)
 			WishlistWindow:Refresh()
 		end)
 
@@ -114,7 +136,24 @@ function WishlistWindow:Refresh()
 
 	content:SetHeight(math.max(#items * ROW_HEIGHT, 1))
 	emptyText:SetShown(#items == 0)
+	emptyText:SetText(currentList == "bis" and "No BiS list generated yet." or "Your wishlist is empty.")
+
+	manualTabButton:SetEnabled(currentList ~= "manual")
+	bisTabButton:SetEnabled(currentList ~= "bis")
+	generateButton:SetShown(currentList == "bis")
 end
+
+local function SetActiveTab(listName)
+	currentList = listName
+	WishlistWindow:Refresh()
+end
+
+manualTabButton:SetScript("OnClick", function()
+	SetActiveTab("manual")
+end)
+bisTabButton:SetScript("OnClick", function()
+	SetActiveTab("bis")
+end)
 
 function WishlistWindow:Toggle()
 	if frame:IsShown() then

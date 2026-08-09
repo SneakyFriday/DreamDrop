@@ -1,6 +1,6 @@
 DREAMDROP_LOCALE = {
 	ADDON_LOADED = "|cff33ff99DreamDrop|r loaded. Type |cffffffff/dreamdrop|r or |cffffffff/dd|r for commands.",
-	USAGE = "Usage: /dreamdrop add <itemID> | remove <itemID> | list | browse | wishlist | debug <npcID|hooks|storage>",
+	USAGE = "Usage: /dreamdrop add <itemID> | remove <itemID> | list | browse | wishlist | bis | debug <npcID|hooks|storage>",
 	ADDED = "Added item %d to your wishlist.",
 	ALREADY_ADDED = "Item %d is already on your wishlist.",
 	REMOVED = "Removed item %d from your wishlist.",

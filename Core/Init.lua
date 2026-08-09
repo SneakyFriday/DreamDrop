@@ -8,8 +8,10 @@ local L = DREAMDROP_LOCALE
 
 local defaults = {
 	global = {
-		schemaVersion = 1,
-		wishlist = {},
+		schemaVersion = 2,
+		wishlists = {
+			manual = {},
+		},
 		settings = {
 			popupDuration = 12,
 			popupEnabled = true,
@@ -31,6 +33,18 @@ end
 
 function DreamDrop:OnInitialize()
 	self.db = LibStub("AceDB-3.0"):New("DreamDropDB", defaults, true)
+
+	-- schemaVersion 1 -> 2: single flat `wishlist` table became `wishlists`,
+	-- a set of named lists (the pre-existing one keeps working as "manual").
+	if (self.db.global.schemaVersion or 1) < 2 then
+		if type(self.db.global.wishlist) == "table" then
+			self.db.global.wishlists = self.db.global.wishlists or {}
+			self.db.global.wishlists.manual = self.db.global.wishlist
+		end
+		self.db.global.wishlist = nil
+		self.db.global.schemaVersion = 2
+	end
+
 	self:RegisterChatCommand("dreamdrop", "OnChatCommand")
 	self:RegisterChatCommand("dd", "OnChatCommand")
 end
@@ -53,6 +67,12 @@ function DreamDrop:OnChatCommand(input)
 		self:CmdBrowse()
 	elseif cmd == "wishlist" or cmd == "wl" then
 		self:CmdWishlist()
+	elseif cmd == "bis" then
+		if self.BiSGenerator then
+			self.BiSGenerator:Generate()
+		else
+			self:Print("BiS generation not available.")
+		end
 	elseif cmd == "debug" then
 		self:CmdDebug(rest)
 	else
