@@ -212,6 +212,54 @@ function Atlas:OnDebugCommand(rest)
 	end
 end
 
+-- Prints AtlasLoot's own load state so a failed BuildNpcIndex can be
+-- diagnosed without guessing: /dreamdrop debug storage
+function Atlas:OnDebugStorage()
+	if not _G.AtlasLoot then
+		DreamDrop:Print("_G.AtlasLoot not found.")
+		return
+	end
+	DreamDrop:Print(("AtlasLootClassic loaded: %s"):format(tostring(IsAddOnLoadedCompat("AtlasLootClassic"))))
+	DreamDrop:Print(("Atlas:IsAvailable(): %s"):format(tostring(available)))
+
+	local moduleNames = {
+		"AtlasLootClassic_DungeonsAndRaids",
+		"AtlasLootClassic_Crafting",
+		"AtlasLootClassic_Factions",
+		"AtlasLootClassic_PvP",
+		"AtlasLootClassic_Collections",
+	}
+	for _, name in ipairs(moduleNames) do
+		DreamDrop:Print(("  %s loaded: %s"):format(name, tostring(IsAddOnLoadedCompat(name))))
+	end
+
+	local storage = AtlasLoot.ItemDB and AtlasLoot.ItemDB.Storage
+	if type(storage) ~= "table" then
+		DreamDrop:Print("AtlasLoot.ItemDB.Storage missing.")
+		return
+	end
+	local count = 0
+	for addonName in pairs(storage) do
+		count = count + 1
+		DreamDrop:Print(("  Storage key: %s"):format(tostring(addonName)))
+	end
+	DreamDrop:Print(("Storage top-level key count: %d"):format(count))
+end
+
+-- Loading AtlasLoot's LoadOnDemand data modules right at PLAYER_LOGIN was
+-- observed to be too early - ItemDB.Storage was still empty even though the
+-- modules were enabled. A short delay (matching UI/AtlasLootHook.lua's
+-- working C_Timer.After(1, ...) pattern) lets AtlasLoot's own init settle
+-- first. ADDON_LOADED is also watched as a safety net in case a data module
+-- finishes loading even later (e.g. it was queued behind combat lockdown).
 DreamDrop:RegisterEvent("PLAYER_LOGIN", function()
-	Atlas:BuildNpcIndex()
+	C_Timer.After(1, function()
+		Atlas:BuildNpcIndex()
+	end)
+end)
+
+DreamDrop:RegisterEvent("ADDON_LOADED", function(_, addonName)
+	if not available and type(addonName) == "string" and addonName:match("^AtlasLootClassic_") then
+		Atlas:BuildNpcIndex()
+	end
 end)

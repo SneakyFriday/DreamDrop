@@ -106,6 +106,14 @@ function DreamDrop:CmdDebug(rest)
 		end
 		return
 	end
+	if rest:match("^storage") then
+		if self.Atlas and self.Atlas.OnDebugStorage then
+			self.Atlas:OnDebugStorage()
+		else
+			self:Print("Debug storage command not available.")
+		end
+		return
+	end
 	if self.Atlas and self.Atlas.OnDebugCommand then
 		self.Atlas:OnDebugCommand(rest)
 	else
