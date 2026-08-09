@@ -20,3 +20,5 @@ UI\Media.lua
 UI\BossPopup.lua
 UI\AtlasLootHook.lua
 UI\MinimalBrowser.lua
+UI\WishlistWindow.lua
+UI\Minimap.lua

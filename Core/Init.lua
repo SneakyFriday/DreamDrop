@@ -15,6 +15,9 @@ local defaults = {
 			popupEnabled = true,
 			minPercentToShow = 0,
 		},
+		minimap = {
+			hide = false,
+		},
 	},
 }
 
@@ -48,6 +51,8 @@ function DreamDrop:OnChatCommand(input)
 		self:CmdList()
 	elseif cmd == "browse" or cmd == "show" then
 		self:CmdBrowse()
+	elseif cmd == "wishlist" or cmd == "wl" then
+		self:CmdWishlist()
 	elseif cmd == "debug" then
 		self:CmdDebug(rest)
 	else
