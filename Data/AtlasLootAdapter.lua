@@ -16,6 +16,7 @@ DreamDrop.Atlas = Atlas
 
 local available = false
 local warned = false
+local lastBuildError = nil
 -- npcID -> { instanceKey = ..., bossEntry = <AtlasLoot boss table> }
 local npcIndex = {}
 -- instanceKey -> array of bossEntry, used only for browsing (MinimalBrowser)
@@ -109,9 +110,11 @@ function Atlas:BuildNpcIndex()
 
 	if ok then
 		available = true
+		lastBuildError = nil
 	else
 		npcIndex = {}
 		instanceIndex = {}
+		lastBuildError = err
 		WarnUnavailable(L.ATLAS_NOT_FOUND)
 	end
 end
@@ -219,8 +222,13 @@ function Atlas:OnDebugStorage()
 		DreamDrop:Print("_G.AtlasLoot not found.")
 		return
 	end
+	-- Re-run so the report reflects current state without needing a /reload.
+	self:BuildNpcIndex()
 	DreamDrop:Print(("AtlasLootClassic loaded: %s"):format(tostring(IsAddOnLoadedCompat("AtlasLootClassic"))))
 	DreamDrop:Print(("Atlas:IsAvailable(): %s"):format(tostring(available)))
+	if lastBuildError then
+		DreamDrop:Print(("Last BuildNpcIndex error: %s"):format(tostring(lastBuildError)))
+	end
 
 	local moduleNames = {
 		"AtlasLootClassic_DungeonsAndRaids",
