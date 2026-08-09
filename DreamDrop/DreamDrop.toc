@@ -1,0 +1,22 @@
+## Interface: 11507
+## Title: DreamDrop
+## Notes: Personal dungeon loot wishlist with automatic boss popups
+## Author: DreamDrop
+## Version: 0.1.0
+## SavedVariables: DreamDropDB
+## OptionalDeps: AtlasLootClassic
+## X-Category: Loot
+
+Libs\embeds.xml
+
+Locales\enUS.lua
+
+Core\Init.lua
+Core\Wishlist.lua
+Data\AtlasLootAdapter.lua
+Core\BossDetect.lua
+
+UI\Media.lua
+UI\BossPopup.lua
+UI\AtlasLootHook.lua
+UI\MinimalBrowser.lua

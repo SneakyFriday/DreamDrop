@@ -1,0 +1,195 @@
+-- The ONLY file that touches AtlasLoot Classic internals directly. Everything
+-- else in DreamDrop reads loot/drop-chance data exclusively through the
+-- DreamDrop.Atlas interface below. AtlasLoot's internal table layout was
+-- reverse-engineered from its source and is NOT verified against a live
+-- client, so every access here is guarded: if the real shape differs,
+-- IsAvailable() flips to false and DreamDrop degrades gracefully instead of
+-- spamming Lua errors. If the shape needs correcting, this is the only file
+-- that should need to change.
+local ADDON_NAME, ns = ...
+local DreamDrop = LibStub("AceAddon-3.0"):GetAddon("DreamDrop")
+
+local L = DREAMDROP_LOCALE
+
+local Atlas = {}
+DreamDrop.Atlas = Atlas
+
+local available = false
+local warned = false
+-- npcID -> { instanceKey = ..., bossEntry = <AtlasLoot boss table> }
+local npcIndex = {}
+-- instanceKey -> array of bossEntry, used only for browsing (MinimalBrowser)
+local instanceIndex = {}
+
+function Atlas:IsAvailable()
+	return available
+end
+
+local function WarnUnavailable(reason)
+	if warned then
+		return
+	end
+	warned = true
+	DreamDrop:Print(reason)
+end
+
+-- Difficulty-keyed loot lists live under dynamically-allocated keys on the
+-- boss table, so every table-valued field is treated as a candidate loot
+-- list rather than relying on a fixed constant name.
+local function CollectItemIDsFromBossEntry(bossEntry, itemIDs)
+	for key, value in pairs(bossEntry) do
+		if type(value) == "table" then
+			for _, entry in ipairs(value) do
+				if type(entry) == "table" and type(entry[2]) == "number" then
+					itemIDs[entry[2]] = true
+				end
+			end
+		end
+	end
+end
+
+function Atlas:BuildNpcIndex()
+	npcIndex = {}
+	instanceIndex = {}
+	available = false
+
+	if not (_G.AtlasLoot and _G.IsAddOnLoaded and IsAddOnLoaded("AtlasLootClassic")) then
+		WarnUnavailable(L.ATLAS_MISSING)
+		return
+	end
+
+	local ok, err = pcall(function()
+		local storage = AtlasLoot.ItemDB and AtlasLoot.ItemDB.Storage
+		assert(type(storage) == "table", "ItemDB.Storage missing")
+
+		local foundAny = false
+		for _, instanceGroup in pairs(storage) do
+			if type(instanceGroup) == "table" then
+				for instanceKey, instanceData in pairs(instanceGroup) do
+					if type(instanceData) == "table" and type(instanceData.items) == "table" then
+						for _, bossEntry in pairs(instanceData.items) do
+							if type(bossEntry) == "table" and type(bossEntry.npcID) == "number" then
+								npcIndex[bossEntry.npcID] = {
+									instanceKey = instanceKey,
+									bossEntry = bossEntry,
+								}
+								instanceIndex[instanceKey] = instanceIndex[instanceKey] or {}
+								table.insert(instanceIndex[instanceKey], bossEntry)
+								foundAny = true
+							end
+						end
+					end
+				end
+			end
+		end
+		assert(foundAny, "no boss entries with npcID found")
+	end)
+
+	if ok then
+		available = true
+	else
+		npcIndex = {}
+		instanceIndex = {}
+		WarnUnavailable(L.ATLAS_NOT_FOUND)
+	end
+end
+
+-- Returns a sorted array of instance keys, for browsing.
+function Atlas:GetAllInstanceKeys()
+	if not available then
+		return {}
+	end
+	local keys = {}
+	for instanceKey in pairs(instanceIndex) do
+		keys[#keys + 1] = instanceKey
+	end
+	table.sort(keys)
+	return keys
+end
+
+-- Returns the array of boss entries registered under the given instance key.
+function Atlas:GetBossesForInstance(instanceKey)
+	if not available or not instanceKey then
+		return {}
+	end
+	return instanceIndex[instanceKey] or {}
+end
+
+-- Returns the {instanceKey, bossEntry} pair for a given creature npcID, or nil.
+function Atlas:GetBossesForNPC(npcID)
+	if not available or not npcID then
+		return nil
+	end
+	return npcIndex[npcID]
+end
+
+-- Returns an array of itemIDs droppable by the given boss entry, deduplicated.
+function Atlas:GetLootForBoss(instanceKey, bossEntry)
+	if not available or type(bossEntry) ~= "table" then
+		return {}
+	end
+	local itemIDs = {}
+	local ok = pcall(CollectItemIDsFromBossEntry, bossEntry, itemIDs)
+	if not ok then
+		return {}
+	end
+	local result = {}
+	for itemID in pairs(itemIDs) do
+		result[#result + 1] = itemID
+	end
+	table.sort(result)
+	return result
+end
+
+-- Returns a percent number (e.g. 34) or nil if unknown.
+function Atlas:GetDropChance(npcID, itemID)
+	if not available or not npcID or not itemID then
+		return nil
+	end
+	local dr = AtlasLoot.Data and AtlasLoot.Data.Droprate
+	if not dr or not dr.GetData then
+		return nil
+	end
+	local ok, percent = pcall(function()
+		return dr:GetData(npcID, itemID)
+	end)
+	if ok and type(percent) == "number" then
+		return percent
+	end
+	return nil
+end
+
+-- Returns name, icon, quality via the standard WoW item API (not AtlasLoot).
+function Atlas:GetItemDisplayInfo(itemID)
+	local name, _, quality, _, _, _, _, _, _, icon = GetItemInfo(itemID)
+	return name, icon, quality
+end
+
+function Atlas:OnDebugCommand(rest)
+	local npcID = tonumber(rest)
+	if not npcID then
+		DreamDrop:Print("Usage: /dreamdrop debug <npcID>")
+		return
+	end
+	if not available then
+		DreamDrop:Print("AtlasLoot adapter not available.")
+		return
+	end
+	local entry = self:GetBossesForNPC(npcID)
+	if not entry then
+		DreamDrop:Print(("No boss found for npcID %d."):format(npcID))
+		return
+	end
+	local loot = self:GetLootForBoss(entry.instanceKey, entry.bossEntry)
+	DreamDrop:Print(("Boss '%s' (npcID %d) in '%s' drops %d item(s):"):format(
+		tostring(entry.bossEntry.name), npcID, tostring(entry.instanceKey), #loot))
+	for _, itemID in ipairs(loot) do
+		local chance = self:GetDropChance(npcID, itemID)
+		local link = select(2, GetItemInfo(itemID))
+		print(("  %s - %s%%"):format(link or ("item:" .. itemID), chance and tostring(chance) or "?"))
+	end
+end
+
+DreamDrop:RegisterEvent("PLAYER_LOGIN", function()
+	Atlas:BuildNpcIndex()
+end)
