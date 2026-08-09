@@ -1,11 +1,11 @@
 -- The ONLY file that touches AtlasLoot Classic internals directly. Everything
 -- else in DreamDrop reads loot/drop-chance data exclusively through the
--- DreamDrop.Atlas interface below. AtlasLoot's internal table layout was
--- reverse-engineered from its source and is NOT verified against a live
--- client, so every access here is guarded: if the real shape differs,
--- IsAvailable() flips to false and DreamDrop degrades gracefully instead of
--- spamming Lua errors. If the shape needs correcting, this is the only file
--- that should need to change.
+-- DreamDrop.Atlas interface below. The internal table layout was confirmed
+-- against the installed AtlasLootClassic source and live gameplay, but every
+-- access here is still guarded: if a future AtlasLoot update changes the
+-- shape, IsAvailable() flips to false and DreamDrop degrades gracefully
+-- instead of spamming Lua errors. If the shape needs correcting, this is the
+-- only file that should need to change.
 local ADDON_NAME, ns = ...
 local DreamDrop = LibStub("AceAddon-3.0"):GetAddon("DreamDrop")
 
@@ -21,6 +21,9 @@ local lastBuildError = nil
 local npcIndex = {}
 -- instanceKey -> array of bossEntry, used only for browsing (MinimalBrowser)
 local instanceIndex = {}
+-- instanceKey -> {min, mid, max} from the content table's LevelRange, used to
+-- sort/display instances by level in MinimalBrowser
+local instanceMeta = {}
 
 function Atlas:IsAvailable()
 	return available
@@ -81,6 +84,7 @@ end
 function Atlas:BuildNpcIndex()
 	npcIndex = {}
 	instanceIndex = {}
+	instanceMeta = {}
 	available = false
 
 	if not (_G.AtlasLoot and IsAddOnLoadedCompat("AtlasLootClassic")) then
@@ -107,6 +111,9 @@ function Atlas:BuildNpcIndex()
 			if type(instanceGroup) == "table" then
 				for instanceKey, instanceData in pairs(instanceGroup) do
 					if type(instanceData) == "table" and type(instanceData.items) == "table" then
+						if not instanceMeta[instanceKey] and type(instanceData.LevelRange) == "table" then
+							instanceMeta[instanceKey] = instanceData.LevelRange
+						end
 						for _, bossEntry in pairs(instanceData.items) do
 							if type(bossEntry) == "table" and type(bossEntry.npcID) == "number" then
 								npcIndex[bossEntry.npcID] = {
@@ -131,12 +138,14 @@ function Atlas:BuildNpcIndex()
 	else
 		npcIndex = {}
 		instanceIndex = {}
+		instanceMeta = {}
 		lastBuildError = err
 		WarnUnavailable(L.ATLAS_NOT_FOUND)
 	end
 end
 
--- Returns a sorted array of instance keys, for browsing.
+-- Returns instance keys sorted by level range (ascending, unknown last),
+-- falling back to alphabetical for ties/unknowns, for browsing.
 function Atlas:GetAllInstanceKeys()
 	if not available then
 		return {}
@@ -145,8 +154,24 @@ function Atlas:GetAllInstanceKeys()
 	for instanceKey in pairs(instanceIndex) do
 		keys[#keys + 1] = instanceKey
 	end
-	table.sort(keys)
+	table.sort(keys, function(a, b)
+		local levelA, levelB = instanceMeta[a], instanceMeta[b]
+		for i = 1, 3 do
+			local valueA = (levelA and levelA[i]) or math.huge
+			local valueB = (levelB and levelB[i]) or math.huge
+			if valueA ~= valueB then
+				return valueA < valueB
+			end
+		end
+		return a < b
+	end)
 	return keys
+end
+
+-- Returns the {min, mid, max} LevelRange for an instance key, or nil if
+-- unknown.
+function Atlas:GetInstanceLevelRange(instanceKey)
+	return instanceKey and instanceMeta[instanceKey]
 end
 
 -- Returns the array of boss entries registered under the given instance key.

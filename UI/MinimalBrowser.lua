@@ -108,7 +108,12 @@ function ShowInstances()
 	local keys = DreamDrop.Atlas:GetAllInstanceKeys()
 	for i, key in ipairs(keys) do
 		local row = AcquireRow(i)
-		row.text:SetText(key)
+		local levelRange = DreamDrop.Atlas:GetInstanceLevelRange(key)
+		if levelRange then
+			row.text:SetText(("%s |cff808080(%d-%d)|r"):format(key, levelRange[1], levelRange[3]))
+		else
+			row.text:SetText(key)
+		end
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(i - 1) * ROW_HEIGHT)
 		row:SetScript("OnClick", function()
