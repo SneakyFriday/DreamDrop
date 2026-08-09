@@ -33,6 +33,18 @@ local function WarnUnavailable(reason)
 	DreamDrop:Print(reason)
 end
 
+-- IsAddOnLoaded/GetAddOnInfo etc. were moved to the C_AddOns namespace in a
+-- recent client patch; the old globals are nil on some client builds.
+local function IsAddOnLoadedCompat(name)
+	if _G.C_AddOns and _G.C_AddOns.IsAddOnLoaded then
+		return _G.C_AddOns.IsAddOnLoaded(name)
+	end
+	if _G.IsAddOnLoaded then
+		return _G.IsAddOnLoaded(name)
+	end
+	return false
+end
+
 -- Difficulty-keyed loot lists live under dynamically-allocated keys on the
 -- boss table, so every table-valued field is treated as a candidate loot
 -- list rather than relying on a fixed constant name.
@@ -53,7 +65,7 @@ function Atlas:BuildNpcIndex()
 	instanceIndex = {}
 	available = false
 
-	if not (_G.AtlasLoot and _G.IsAddOnLoaded and IsAddOnLoaded("AtlasLootClassic")) then
+	if not (_G.AtlasLoot and IsAddOnLoadedCompat("AtlasLootClassic")) then
 		WarnUnavailable(L.ATLAS_MISSING)
 		return
 	end
